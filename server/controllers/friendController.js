@@ -15,23 +15,25 @@ const areFriends = async (userId1, userId2) => {
   return !!friendship;
 };
 
-// @desc    Search users by name or email (or list suggested users if query is empty)
+// @desc    Search users by name or email (only returns matches when query is provided)
 // @route   GET /api/friends/search?query=...
 // @access  Private
 const searchUsers = asyncHandler(async (req, res) => {
   const { query } = req.query;
+  const cleanQuery = query ? query.trim() : "";
 
+  if (!cleanQuery) {
+    return res.json([]);
+  }
+
+  const escapedQuery = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const filter = {
     _id: { $ne: req.user._id },
+    $or: [
+      { email: { $regex: escapedQuery, $options: "i" } },
+      { name: { $regex: escapedQuery, $options: "i" } },
+    ],
   };
-
-  if (query && query.trim().length > 0) {
-    const cleanQuery = query.trim();
-    filter.$or = [
-      { email: { $regex: cleanQuery, $options: "i" } },
-      { name: { $regex: cleanQuery, $options: "i" } },
-    ];
-  }
 
   // Find matching users, excluding current user
   const users = await User.find(filter)

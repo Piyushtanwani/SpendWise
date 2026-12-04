@@ -117,25 +117,30 @@ const Split = () => {
     fetchData();
   }, []);
 
-  // Handle User Search (auto-loads registered users when modal opens, filters as user types)
+  // Handle User Search (only searches when user types a query)
   useEffect(() => {
     if (!isAddFriendModalOpen) return;
+
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
 
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const q = searchQuery.trim();
-        const url = q
-          ? `/friends/search?query=${encodeURIComponent(q)}`
-          : "/friends/search";
-        const { data } = await api.get(url);
+        const { data } = await api.get(
+          `/friends/search?query=${encodeURIComponent(q)}`
+        );
         setSearchResults(data);
       } catch (err) {
         console.error(err);
       } finally {
         setSearching(false);
       }
-    }, searchQuery ? 300 : 0);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [searchQuery, isAddFriendModalOpen]);
@@ -145,13 +150,16 @@ const Split = () => {
     try {
       await api.post("/friends/request", { recipientId });
       showFeedback("Friend request sent successfully!");
-      // Refresh search results
+      // Refresh search results if there is an active query
       const q = searchQuery.trim();
-      const url = q
-        ? `/friends/search?query=${encodeURIComponent(q)}`
-        : "/friends/search";
-      const { data } = await api.get(url);
-      setSearchResults(data);
+      if (q) {
+        const { data } = await api.get(
+          `/friends/search?query=${encodeURIComponent(q)}`
+        );
+        setSearchResults(data);
+      } else {
+        setSearchResults([]);
+      }
       fetchData();
     } catch (err) {
       showFeedback(err.response?.data?.message || "Failed to send request", "error");
@@ -1825,21 +1833,18 @@ const Split = () => {
             <div className="mt-4 max-h-60 overflow-y-auto">
               {searching ? (
                 <p className="py-4 text-center text-xs text-slate">
-                  Loading users...
+                  Searching users...
+                </p>
+              ) : !searchQuery.trim() ? (
+                <p className="py-4 text-center text-xs text-slate">
+                  Type a friend&apos;s name or email above to search.
                 </p>
               ) : searchResults.length === 0 ? (
                 <p className="py-4 text-center text-xs text-slate">
-                  {searchQuery
-                    ? `No users found matching "${searchQuery}"`
-                    : "No other registered users found on SpendWise yet."}
+                  No users found matching &quot;{searchQuery.trim()}&quot;
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {!searchQuery && (
-                    <p className="text-[11px] font-medium text-slate uppercase tracking-wider mb-1.5">
-                      Registered Users ({searchResults.length})
-                    </p>
-                  )}
                   {searchResults.map((resUser) => (
                     <div
                       key={resUser._id}
